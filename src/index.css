@@ -39,3 +39,7 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.stage-font {
+  font-family: 'Tajawal', 'IBM Plex Sans Arabic', sans-serif;
+}

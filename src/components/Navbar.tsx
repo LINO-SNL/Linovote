@@ -1,4 +1,5 @@
 import { User } from 'firebase/auth';
+import { Logo } from './Logo';
 import { Translations } from '../lib/i18n';
 import { Language } from '../types/voting';
 
@@ -32,7 +33,7 @@ export function Navbar({
           onClick={() => onNavigate('/')}
           className="text-xl font-bold tracking-tight text-slate-900 hover:text-indigo-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          {t.brandName}
+          <Logo />
         </button>
 
         {/* Zone 2: Concise Single-Line Nav Links */}

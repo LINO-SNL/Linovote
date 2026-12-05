@@ -172,29 +172,104 @@ export function StageScreens({
 
   const effectiveStatus = isExpired ? 'closed' : event.status;
 
-  const bigTimer =
-    event.bigTimer === true && effectiveStatus === 'open' && remainingSeconds !== null ? (
-      <div
-        dir="ltr"
-        role="timer"
-        className={`self-center flex items-center justify-center gap-4 px-10 py-3 rounded-2xl font-mono-tabular font-bold leading-none text-[clamp(4rem,14vw,12rem)] ${
-          remainingSeconds <= 10 ? 'bg-rose-700 text-white animate-pulse' : 'bg-indigo-700 text-white'
-        }`}
-      >
-        {formattedTime}
+  const showTimer = effectiveStatus === 'open' && remainingSeconds !== null;
+  const bigTimer = event.bigTimer === true;
+  const statusText =
+    effectiveStatus === 'open'
+      ? t.statusOpenTitle
+      : effectiveStatus === 'closed'
+      ? t.statusClosedTitle
+      : t.statusWaitingTitle;
+
+  // Live results layout, shared by the results screen and the clean projector screen
+  const board = (
+    <div className="flex-1 w-full max-w-[1700px] mx-auto px-6 lg:px-12 py-8 flex flex-col justify-center gap-8">
+      <header className="text-center space-y-3">
+        <p className="text-xl lg:text-2xl font-bold text-indigo-300">
+          {event.title} · {statusText}
+        </p>
+        <h1 className="text-4xl lg:text-6xl font-black leading-tight text-balance">
+          {activeQuestion ? activeQuestion.text : t.noActiveQuestionTitle}
+        </h1>
+        {showTimer && (
+          <div
+            dir="ltr"
+            role="timer"
+            className={`flex items-center justify-center gap-3 text-white font-black tabular-nums leading-none ${
+              bigTimer ? 'text-[clamp(5rem,13vw,13rem)]' : 'text-4xl'
+            }`}
+          >
+            {!bigTimer && <Timer className="w-8 h-8" />}
+            <span>{formattedTime}</span>
+          </div>
+        )}
+      </header>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] gap-10 items-center">
+        <div className="space-y-5">
+          {activeQuestion ? (
+            results.map((r, idx) => (
+              <div key={r.id} className="rounded-2xl bg-white/5 border border-white/10 px-6 py-4 space-y-3">
+                <div className="flex items-center justify-between gap-6">
+                  <span className="text-2xl lg:text-4xl font-black">{r.label}</span>
+                  <div className="flex items-baseline gap-4 shrink-0 tabular-nums">
+                    <span className="text-lg lg:text-xl font-bold text-slate-300">
+                      {r.count} {t.votesLabel}
+                    </span>
+                    <span className="text-4xl lg:text-5xl font-black">{r.percentage}%</span>
+                  </div>
+                </div>
+                <div className="h-6 bg-slate-900 rounded-full overflow-hidden">
+                  <motion.div
+                    initial={false}
+                    animate={{ scaleX: r.percentage / 100 }}
+                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                    style={{ originX: lang === 'ar' ? 1 : 0 }}
+                    className={`h-full w-full rounded-full ${BAR_COLORS[idx % BAR_COLORS.length]}`}
+                  />
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="text-2xl font-bold text-slate-300 text-center">{t.noActiveQuestionDesc}</p>
+          )}
+          <p className="text-center text-2xl font-black tabular-nums">
+            {t.totalVotes}: {total}
+          </p>
+        </div>
+
+        <aside className="justify-self-center flex flex-col items-center gap-4">
+          <p className="text-2xl lg:text-3xl font-black">{t.scanToVote}</p>
+          <div className="bg-white p-5 rounded-3xl shadow-2xl shadow-indigo-500/30 w-[min(80vw,440px)] lg:w-[clamp(300px,28vw,460px)]">
+            <QRCodeSVG value={voteUrl} size={460} level="M" style={{ width: '100%', height: 'auto' }} />
+          </div>
+          <p className="text-lg font-bold text-slate-300">{t.enterPinLabel}</p>
+          <p dir="ltr" className="text-5xl font-black tracking-[0.2em]">{event.code}</p>
+        </aside>
       </div>
-    ) : null;
+    </div>
+  );
 
   // 1. Clean Projector / LED Screen: ZERO admin controls or navigation chrome
   if (mode === 'clean') {
     const showQrStage = event.status === 'waiting' || !activeQuestion;
+
+    if (!showQrStage) {
+      return (
+        <div
+          onDoubleClick={toggleFullscreen}
+          className="stage-font min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 text-white flex flex-col select-none"
+        >
+          {board}
+        </div>
+      );
+    }
 
     return (
       <div
         onDoubleClick={toggleFullscreen}
         className="min-h-screen bg-slate-950 text-white flex flex-col justify-between p-8 sm:p-12 lg:p-16 select-none"
       >
-        {showQrStage ? (
           <div className="flex-1 flex flex-col lg:flex-row items-center justify-center gap-12 lg:gap-20 max-w-6xl mx-auto w-full">
             <div className="space-y-6 text-center lg:text-start max-w-xl">
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-balance">
@@ -218,77 +293,6 @@ export function StageScreens({
               <QRCodeSVG value={voteUrl} size={280} level="M" />
             </div>
           </div>
-        ) : (
-          <div className="flex-1 flex flex-col justify-center max-w-6xl mx-auto w-full space-y-10">
-            {bigTimer}
-            <div className="flex items-start justify-between gap-8">
-              <div className="space-y-2">
-                <p className="text-base sm:text-lg font-medium text-indigo-300">{event.title}</p>
-                <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight text-balance">
-                  {activeQuestion.text}
-                </h1>
-              </div>
-
-              <div className="hidden sm:flex items-center gap-4 bg-white/5 border border-white/10 rounded-xl p-3 shrink-0">
-                <div className="bg-white p-2 rounded-lg">
-                  <QRCodeSVG value={voteUrl} size={84} level="M" />
-                </div>
-                <div className="pe-2">
-                  <p className="text-xs text-slate-400">{t.enterPinLabel}</p>
-                  <p dir="ltr" className="font-mono-tabular text-2xl font-bold text-white tracking-wider">
-                    {event.code}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-6">
-              {results.map((r, idx) => (
-                <div key={r.id} className="space-y-2.5">
-                  <div className="flex items-baseline justify-between gap-6">
-                    <span className="text-xl sm:text-2xl font-semibold text-white">
-                      {r.label}
-                    </span>
-                    <div className="flex items-baseline gap-3 font-mono-tabular shrink-0">
-                      <span className="text-lg text-slate-400">
-                        {r.count} {t.votesLabel}
-                      </span>
-                      <span className="text-3xl sm:text-4xl font-bold text-white">
-                        {r.percentage}%
-                      </span>
-                    </div>
-                  </div>
-                  <div className="h-6 sm:h-7 bg-slate-900 border border-slate-800 rounded-full overflow-hidden">
-                    <motion.div
-                      initial={false}
-                      animate={{ scaleX: r.percentage / 100 }}
-                      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                      style={{ originX: lang === 'ar' ? 1 : 0 }}
-                      className={`h-full w-full rounded-full ${BAR_COLORS[idx % BAR_COLORS.length]}`}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="pt-4 border-t border-slate-800 flex items-center justify-between gap-4 text-slate-400 text-base">
-              <span className="font-mono-tabular">
-                {t.totalVotes}: <strong className="text-white">{total}</strong>
-              </span>
-              <div className="flex items-center gap-6">
-                {effectiveStatus === 'open' && remainingSeconds !== null && (
-                  <span className="inline-flex items-center gap-2 font-mono-tabular text-2xl font-bold text-indigo-300">
-                    <Timer className="w-5 h-5" />
-                    <span>{formattedTime}</span>
-                  </span>
-                )}
-                <span>
-                  {effectiveStatus === 'open' ? t.statusOpenTitle : t.statusClosedTitle}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     );
   }
@@ -438,90 +442,9 @@ export function StageScreens({
 
   // 3. Live Results Display Screen
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col">
+    <div className="stage-font min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 text-white flex flex-col">
       {toolbar}
-
-      <div className="flex-1 max-w-6xl mx-auto w-full px-6 py-10 flex flex-col justify-center">
-        {bigTimer && <div className="flex justify-center mb-8">{bigTimer}</div>}
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-8 mb-10">
-          <div className="space-y-2 max-w-3xl">
-            <div className="flex items-center gap-3 text-sm text-slate-400 flex-wrap">
-              <span className="text-indigo-300 font-medium">{event.title}</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {effectiveStatus === 'open'
-                  ? t.statusOpenTitle
-                  : effectiveStatus === 'closed'
-                  ? t.statusClosedTitle
-                  : t.statusWaitingTitle}
-              </span>
-              {effectiveStatus === 'open' && remainingSeconds !== null && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1.5 font-mono-tabular text-base font-bold text-white bg-indigo-700 px-3 py-0.5 rounded-lg">
-                    <Timer className="w-4 h-4" />
-                    <span>{formattedTime}</span>
-                  </span>
-                </>
-              )}
-            </div>
-            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight text-balance">
-              {activeQuestion ? activeQuestion.text : t.noActiveQuestionTitle}
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-4 bg-slate-900 border border-slate-800 rounded-xl p-3.5 shrink-0 self-start">
-            <div className="bg-white p-2 rounded-lg">
-              <QRCodeSVG value={voteUrl} size={76} level="M" />
-            </div>
-            <div className="pe-2 space-y-0.5">
-              <p className="text-xs text-slate-400">{t.enterPinLabel}</p>
-              <p dir="ltr" className="font-mono-tabular text-xl font-bold tracking-wider">
-                {event.code}
-              </p>
-              <p className="text-xs text-slate-400 font-mono-tabular">
-                {total} {t.votesLabel}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {activeQuestion ? (
-          <div className="space-y-6">
-            {results.map((r, idx) => (
-              <div key={r.id} className="space-y-2">
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-lg sm:text-2xl font-semibold text-white">
-                    {r.label}
-                  </span>
-                  <div className="flex items-baseline gap-3 font-mono-tabular shrink-0">
-                    <span className="text-sm sm:text-base text-slate-400">
-                      {r.count} {t.votesLabel}
-                    </span>
-                    <span className="text-2xl sm:text-3xl font-bold text-white">
-                      {r.percentage}%
-                    </span>
-                  </div>
-                </div>
-                <div className="h-5 sm:h-6 bg-slate-900 border border-slate-800 rounded-full overflow-hidden">
-                  <motion.div
-                    initial={false}
-                    animate={{ scaleX: r.percentage / 100 }}
-                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                    style={{ originX: lang === 'ar' ? 1 : 0 }}
-                    className={`h-full w-full rounded-full ${BAR_COLORS[idx % BAR_COLORS.length]}`}
-                  />
-                </div>
-              </div>
-            ))}
-            {total === 0 && (
-              <p className="text-sm text-slate-400 pt-2">{t.waitingForVotes}</p>
-            )}
-          </div>
-        ) : (
-          <p className="text-lg text-slate-400">{t.noActiveQuestionDesc}</p>
-        )}
-      </div>
+      {board}
     </div>
   );
 }
