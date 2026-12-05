@@ -19,15 +19,11 @@ const BRANDS = [
     href: 'https://fb.me/lino4print',
     logo: IMG + 'AVvXsEjKXnGsESHEhWZBqs6NV8izCzUq69N3Av7OBqaqbRh7XnL90ADGMUsz3jcBvWBFMPpLmG7bZtMQq8SOGDdRREFIFdEuref1S_SakUBb5_HsPBgTDoKkSZA61fHNceL3U0x-W0EYiGXdsxOuhy_gCnOsdSEbown6VJfvzwT8rCIo9mCGR7xCaHHakyDTv-A/s400/Lino.png',
     name: 'Lino4Print',
-  },
-  {
-    href: 'https://www.facebook.com/HIMA.SNL',
-    logo: '',
-    name: 'ʜɪᴍᴀ sɴʟ',
+    size: 'h-8 max-w-[90px]',
   },
 ];
 
-function BrandImage({ src, name }: { src: string; name: string }) {
+function BrandImage({ src, name, size }: { src: string; name: string; size?: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <span className="text-sm font-bold">{name}</span>;
   return (
@@ -37,7 +33,7 @@ function BrandImage({ src, name }: { src: string; name: string }) {
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="h-14 w-auto max-w-[150px] object-contain drop-shadow-md"
+      className={`${size ?? 'h-14 max-w-[150px]'} w-auto object-contain drop-shadow-md`}
     />
   );
 }
@@ -55,13 +51,7 @@ export function BrandLinks({ lang, dark = false }: { lang: Language; dark?: bool
               title={b.name}
               className="inline-flex items-center transition-transform hover:scale-105"
             >
-              {b.logo ? (
-                <BrandImage src={b.logo} name={b.name} />
-              ) : (
-                <bdi className="text-lg font-bold text-red-600 underline underline-offset-4 decoration-2">
-                  {b.name}
-                </bdi>
-              )}
+              <BrandImage src={b.logo} name={b.name} size={b.size} />
             </a>
           </li>
         ))}
@@ -70,6 +60,10 @@ export function BrandLinks({ lang, dark = false }: { lang: Language; dark?: bool
         © {new Date().getFullYear()} Linovote ·{' '}
         <a href="https://fb.me/lino4print" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">
           Lino4Print
+        </a>{' '}
+        |{' '}
+        <a href="https://www.facebook.com/HIMA.SNL" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">
+          <bdi>ʜɪᴍᴀ sɴʟ</bdi>
         </a>{' '}
         · {lang === 'ar' ? 'جميع الحقوق محفوظة' : 'All rights reserved'}
       </p>
