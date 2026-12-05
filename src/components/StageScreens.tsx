@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Download,
-  ExternalLink,
   Home,
   Maximize2,
   Minimize2,
@@ -13,10 +12,9 @@ import {
 import { motion } from 'motion/react';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import {
-  SPONSOR_FACEBOOK_DISPLAY,
-  SPONSOR_FACEBOOK_URL,
   Translations,
 } from '../lib/i18n';
+import { BrandLinks } from './BrandLinks';
 import { downloadEventQrPng } from '../lib/qrDownload';
 import { buildShareUrl } from '../lib/routes';
 import { useVotingCountdown } from '../lib/useVotingCountdown';
@@ -174,6 +172,19 @@ export function StageScreens({
 
   const effectiveStatus = isExpired ? 'closed' : event.status;
 
+  const bigTimer =
+    event.bigTimer === true && effectiveStatus === 'open' && remainingSeconds !== null ? (
+      <div
+        dir="ltr"
+        role="timer"
+        className={`self-center flex items-center justify-center gap-4 px-10 py-3 rounded-2xl font-mono-tabular font-bold leading-none text-[clamp(4rem,14vw,12rem)] ${
+          remainingSeconds <= 10 ? 'bg-rose-700 text-white animate-pulse' : 'bg-indigo-700 text-white'
+        }`}
+      >
+        {formattedTime}
+      </div>
+    ) : null;
+
   // 1. Clean Projector / LED Screen: ZERO admin controls or navigation chrome
   if (mode === 'clean') {
     const showQrStage = event.status === 'waiting' || !activeQuestion;
@@ -209,6 +220,7 @@ export function StageScreens({
           </div>
         ) : (
           <div className="flex-1 flex flex-col justify-center max-w-6xl mx-auto w-full space-y-10">
+            {bigTimer}
             <div className="flex items-start justify-between gap-8">
               <div className="space-y-2">
                 <p className="text-base sm:text-lg font-medium text-indigo-300">{event.title}</p>
@@ -416,22 +428,8 @@ export function StageScreens({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-900 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
-            <span className="font-semibold text-slate-300">{t.brandName}</span>
-            <a
-              href={SPONSOR_FACEBOOK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-slate-400 hover:text-indigo-300 transition-colors"
-            >
-              <span>
-                {t.sponsoredByLabel}: {t.sponsorPageName}
-              </span>
-              <span dir="ltr" className="font-mono-tabular text-indigo-300 underline underline-offset-4">
-                {SPONSOR_FACEBOOK_DISPLAY}
-              </span>
-              <ExternalLink className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-            </a>
+          <div className="pt-6 border-t border-slate-900">
+            <BrandLinks lang={lang} dark />
           </div>
         </div>
       </div>
@@ -444,6 +442,7 @@ export function StageScreens({
       {toolbar}
 
       <div className="flex-1 max-w-6xl mx-auto w-full px-6 py-10 flex flex-col justify-center">
+        {bigTimer && <div className="flex justify-center mb-8">{bigTimer}</div>}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-8 mb-10">
           <div className="space-y-2 max-w-3xl">
             <div className="flex items-center gap-3 text-sm text-slate-400 flex-wrap">

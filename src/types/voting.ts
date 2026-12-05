@@ -12,6 +12,7 @@ export interface EventDoc {
   status: VotingStatus;
   activeQuestionId: string;
   timerSeconds?: number;
+  bigTimer?: boolean;
   votingOpenedAt?: Timestamp;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;

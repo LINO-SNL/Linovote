@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { ExternalLink } from 'lucide-react';
 import { AudienceVotePage } from './components/AudienceVotePage';
 import { CreateEventModal } from './components/CreateEventModal';
 import { Dashboard } from './components/Dashboard';
@@ -10,11 +9,11 @@ import { Navbar } from './components/Navbar';
 import { ScreenMode, StageScreens } from './components/StageScreens';
 import { auth, googleProvider } from './lib/firebase';
 import {
-  SPONSOR_FACEBOOK_DISPLAY,
-  SPONSOR_FACEBOOK_URL,
   translations,
 } from './lib/i18n';
+import { BrandLinks } from './components/BrandLinks';
 import { fromBrowserLocation, toBrowserUrl } from './lib/routes';
+import { subscribeToCohostedEvents } from './services/cohostService';
 import { subscribeToOrganizerEvents } from './services/votingService';
 import { EventDoc, Language } from './types/voting';
 
@@ -100,24 +99,41 @@ function AppContent({
     }
 
     setLoadingEvents(true);
-    const unsub = subscribeToOrganizerEvents(
+    let owned: EventDoc[] = [];
+    let shared: EventDoc[] = [];
+    const publish = () => {
+      const list = [...owned, ...shared.filter((s) => !owned.some((o) => o.code === s.code))];
+      setEvents(list);
+      if (list.length > 0) {
+        setSelectedCode((prev) =>
+          prev && list.some((e) => e.code === prev) ? prev : list[0].code
+        );
+      }
+    };
+    const unsubOwned = subscribeToOrganizerEvents(
       user.uid,
       (list) => {
-        setEvents(list);
+        owned = list;
+        publish();
         setLoadingEvents(false);
-        if (list.length > 0) {
-          setSelectedCode((prev) =>
-            prev && list.some((e) => e.code === prev) ? prev : list[0].code
-          );
-        }
       },
       (err) => {
         setLoadingEvents(false);
         setAsyncError(err);
       }
     );
+    const unsubShared =
+      user.email && user.emailVerified
+        ? subscribeToCohostedEvents(user.email, (list) => {
+            shared = list;
+            publish();
+          })
+        : () => {};
 
-    return () => unsub();
+    return () => {
+      unsubOwned();
+      unsubShared();
+    };
   }, [authReady, user]);
 
   function handleSelectEvent(code: string) {
@@ -272,23 +288,9 @@ function AppContent({
         )}
       </div>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
-          <span className="font-semibold text-slate-800">{t.brandName}</span>
-          <a
-            href={SPONSOR_FACEBOOK_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-slate-600 hover:text-indigo-700 transition-colors"
-          >
-            <span>
-              {t.sponsoredByLabel}: <strong className="font-medium text-slate-900">{t.sponsorPageName}</strong>
-            </span>
-            <span dir="ltr" className="font-mono-tabular text-indigo-700 underline underline-offset-4">
-              {SPONSOR_FACEBOOK_DISPLAY}
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
-          </a>
+      <footer className="border-t border-slate-200 bg-slate-50">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+          <BrandLinks lang={lang} />
         </div>
       </footer>
 

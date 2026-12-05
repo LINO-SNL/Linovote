@@ -46,14 +46,53 @@ service cloud.firestore {
         get(/databases/$(database)/documents/events/$(eventId)).data.ownerId == request.auth.uid;
     }
 
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isEventCohost(eventId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/cohosts/$(eventId + '__' + myEmail())) &&
+        get(/databases/$(database)/documents/cohosts/$(eventId + '__' + myEmail())).data.ownerId == existing().ownerId;
+    }
+
+    function isCohostOfEvent(eventId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/cohosts/$(eventId + '__' + myEmail())) &&
+        get(/databases/$(database)/documents/cohosts/$(eventId + '__' + myEmail())).data.ownerId ==
+          get(/databases/$(database)/documents/events/$(eventId)).data.ownerId;
+    }
+
+    // Co-host invitations (one document per event + email)
+    match /cohosts/{cohostId} {
+      allow read: if isVerifiedUser() &&
+        (resource.data.ownerId == request.auth.uid || resource.data.email == myEmail());
+
+      allow create: if isVerifiedUser() &&
+        incoming().keys().hasAll(['eventId', 'ownerId', 'email', 'createdAt']) &&
+        incoming().keys().hasOnly(['eventId', 'ownerId', 'email', 'createdAt']) &&
+        isValidEventCode(incoming().eventId) &&
+        incoming().email is string && incoming().email.size() <= 120 &&
+        incoming().email == incoming().email.lower() &&
+        cohostId == incoming().eventId + '__' + incoming().email &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isEventOwner(incoming().eventId);
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+    }
+
     // Entity Validation Blueprints
     function isValidEvent(data, eventId) {
       return data.keys().hasAll([
           'code', 'title', 'description', 'ownerId', 'status', 'activeQuestionId', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'code', 'title', 'description', 'ownerId', 'status', 'activeQuestionId', 'timerSeconds', 'votingOpenedAt', 'createdAt', 'updatedAt'
+          'code', 'title', 'description', 'ownerId', 'status', 'activeQuestionId', 'timerSeconds', 'votingOpenedAt', 'bigTimer', 'createdAt', 'updatedAt'
         ]) &&
+        (!('bigTimer' in data) || data.bigTimer is bool) &&
         isValidEventCode(data.code) &&
         data.code == eventId &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
@@ -106,6 +145,12 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    // The server clock decides when the voting window is over (3s grace for slow networks)
+    function isWithinTimer(event) {
+      return !('timerSeconds' in event) || event.timerSeconds == 0 || !('votingOpenedAt' in event) ||
+        request.time < event.votingOpenedAt + duration.value(event.timerSeconds + 3, 's');
+    }
+
     // Connectivity check document (read-only)
     match /test/connection {
       allow get: if true;
@@ -145,9 +190,18 @@ service cloud.firestore {
           (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'votingOpenedAt', 'updatedAt']) && incoming().votingOpenedAt == request.time) ||
           (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'votingOpenedAt', 'timerSeconds', 'updatedAt']) && incoming().votingOpenedAt == request.time) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['timerSeconds', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['bigTimer', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['activeQuestionId', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'activeQuestionId', 'updatedAt'])
         );
+
+      // Co-hosts can only control voting: status, timer and active question
+      allow update: if isValidEventCode(eventId) &&
+        isEventCohost(eventId) &&
+        isValidEvent(incoming(), eventId) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'votingOpenedAt', 'timerSeconds', 'activeQuestionId', 'bigTimer', 'updatedAt']) &&
+        (!incoming().diff(existing()).affectedKeys().hasAny(['votingOpenedAt']) || incoming().votingOpenedAt == request.time);
 
       // Only the event owner can delete the event
       allow delete: if isVerifiedUser() &&
@@ -199,6 +253,7 @@ service cloud.firestore {
           incoming().createdAt == request.time &&
           exists(/databases/$(database)/documents/events/$(eventId)) &&
           get(/databases/$(database)/documents/events/$(eventId)).data.status == 'open' &&
+          isWithinTimer(get(/databases/$(database)/documents/events/$(eventId)).data) &&
           get(/databases/$(database)/documents/events/$(eventId)).data.activeQuestionId == incoming().questionId &&
           exists(/databases/$(database)/documents/events/$(eventId)/questions/$(incoming().questionId)) &&
           incoming().optionId in get(/databases/$(database)/documents/events/$(eventId)/questions/$(incoming().questionId)).data.optionIds;
@@ -206,11 +261,11 @@ service cloud.firestore {
         // Visitors and organizers cannot mutate existing votes
         allow update: if false;
 
-        // Only the event owner can delete votes (for resetting votes or deleting an event)
+        // The event owner and co-hosts can delete votes (for resetting votes)
         allow delete: if isVerifiedUser() &&
           isValidEventCode(eventId) &&
           isValidId(voteId) &&
-          isEventOwner(eventId);
+          (isEventOwner(eventId) || isCohostOfEvent(eventId));
       }
     }
   }

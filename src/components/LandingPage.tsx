@@ -4,14 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
-  ExternalLink,
   Monitor,
   QrCode,
   Smartphone,
 } from 'lucide-react';
 import {
-  SPONSOR_FACEBOOK_DISPLAY,
-  SPONSOR_FACEBOOK_URL,
   Translations,
 } from '../lib/i18n';
 import { checkEventExists } from '../services/votingService';
@@ -85,21 +82,6 @@ export function LandingPage({
         <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
           {t.heroSubtitle}
         </p>
-        <div className="mt-5 flex justify-center">
-          <a
-            href={SPONSOR_FACEBOOK_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 rounded-lg transition-colors"
-          >
-            <span>{t.sponsoredByLabel}:</span>
-            <span className="font-semibold text-slate-900">{t.sponsorPageName}</span>
-            <span dir="ltr" className="font-mono-tabular text-indigo-700">
-              ({SPONSOR_FACEBOOK_DISPLAY})
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
-          </a>
-        </div>
       </section>
 
       {/* Dual Entry Cards */}

@@ -68,7 +68,7 @@ export function CreateEventModal({
         ownerId,
         title,
         description,
-        timerSeconds,
+        timerSeconds: timerSeconds || 120,
         questionText: trimmedQuestion || undefined,
         options: trimmedQuestion ? nonEmptyOptions : undefined,
       });
@@ -160,8 +160,9 @@ export function CreateEventModal({
                 type="number"
                 min={10}
                 max={3600}
-                value={timerSeconds}
-                onChange={(e) => setTimerSeconds(Math.max(10, Math.min(3600, Number(e.target.value) || 120)))}
+                value={timerSeconds || ''}
+                onChange={(e) => setTimerSeconds(Number(e.target.value))}
+                onBlur={() => setTimerSeconds((v) => Math.max(10, Math.min(3600, v || 120)))}
                 className="w-24 h-9 px-2.5 text-xs font-mono-tabular bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
               />
             </div>

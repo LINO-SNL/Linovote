@@ -13,7 +13,8 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { removeAllCohosts } from './cohostService';
 import {
   generateEventCode,
   generateSubId,
@@ -291,6 +292,15 @@ export async function updateEventTimer(
   }
 }
 
+export async function updateBigTimer(eventCode: string, bigTimer: boolean): Promise<void> {
+  const path = `events/${eventCode}`;
+  try {
+    await updateDoc(doc(db, 'events', eventCode), { bigTimer, updatedAt: serverTimestamp() });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function setActiveQuestion(eventCode: string, questionId: string): Promise<void> {
   const path = `events/${eventCode}`;
   try {
@@ -460,6 +470,9 @@ export async function deleteEntireEvent(eventCode: string): Promise<void> {
       questionsSnap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
       await batch.commit();
     }
+
+    const ownerId = auth.currentUser?.uid;
+    if (ownerId) await removeAllCohosts(eventCode, ownerId);
 
     await deleteDoc(doc(db, 'events', eventCode));
   } catch (error) {

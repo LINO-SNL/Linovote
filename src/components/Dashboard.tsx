@@ -24,13 +24,16 @@ import { DEFAULT_TIMER_SECONDS, useVotingCountdown } from '../lib/useVotingCount
 import {
   computeQuestionResults,
   deleteQuestion,
+  resetEventVotes,
   setActiveQuestion,
   subscribeToQuestions,
+  updateBigTimer,
   subscribeToVotes,
   updateEventStatus,
   updateEventTimer,
 } from '../services/votingService';
 import { EventDoc, QuestionDoc, VoteDoc, VotingStatus } from '../types/voting';
+import { CohostSection } from './CohostSection';
 import { QuestionModal } from './QuestionModal';
 import { SettingsModal } from './SettingsModal';
 
@@ -62,6 +65,8 @@ export function Dashboard({
     [events, selectedCode]
   );
 
+  const isOwner = activeEvent?.ownerId === ownerId;
+
   const [questions, setQuestions] = useState<QuestionDoc[]>([]);
   const [votes, setVotes] = useState<VoteDoc[]>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -70,6 +75,7 @@ export function Dashboard({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmDeleteQId, setConfirmDeleteQId] = useState<string | null>(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [timerInput, setTimerInput] = useState<number>(DEFAULT_TIMER_SECONDS);
   const qrCanvasRef = useRef<HTMLDivElement | null>(null);
   const autoClosingRef = useRef(false);
@@ -134,7 +140,7 @@ export function Dashboard({
       await updateEventStatus(
         activeEvent.code,
         nextStatus,
-        nextStatus === 'open' ? timerInput : undefined
+        nextStatus === 'open' ? timerInput || DEFAULT_TIMER_SECONDS : undefined
       );
     } finally {
       setStatusUpdating(false);
@@ -146,6 +152,18 @@ export function Dashboard({
     setTimerInput(safe);
     if (activeEvent) {
       await updateEventTimer(activeEvent.code, safe);
+    }
+  }
+
+  async function handleResetVotes() {
+    if (!activeEvent || !window.confirm(t.cohostResetConfirm)) return;
+    setResetting(true);
+    try {
+      await resetEventVotes(activeEvent.code);
+    } catch (err) {
+      onError(err as Error);
+    } finally {
+      setResetting(false);
     }
   }
 
@@ -263,14 +281,20 @@ export function Dashboard({
           </button>
         </div>
 
-        <button
+        {!isOwner && (
+          <span className="px-3 py-1.5 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg">
+            {t.cohostBadge}
+          </span>
+        )}
+
+        {isOwner && <button
           type="button"
           onClick={() => setSettingsOpen(true)}
           className="inline-flex items-center gap-2 h-10 px-4 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
         >
           <Settings className="w-4 h-4 shrink-0" />
           <span>{t.moreSettings}</span>
-        </button>
+        </button>}
       </div>
 
       {/* 1. بيانات الفعالية (Event Info) */}
@@ -430,6 +454,7 @@ export function Dashboard({
               <button
                 key={preset}
                 type="button"
+                disabled={activeEvent.status === 'open'}
                 onClick={() => void handleTimerPresetChange(preset)}
                 className={`px-2.5 py-1.5 text-xs font-mono-tabular font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
                   timerInput === preset
@@ -445,25 +470,45 @@ export function Dashboard({
                 type="number"
                 min={10}
                 max={3600}
-                value={timerInput}
-                onChange={(e) => {
-                  const val = Math.max(10, Math.min(3600, Number(e.target.value) || 120));
-                  setTimerInput(val);
-                }}
-                onBlur={() => void handleTimerPresetChange(timerInput)}
+                value={timerInput || ''}
+                disabled={activeEvent.status === 'open'}
+                onChange={(e) => setTimerInput(Number(e.target.value))}
+                onBlur={() => void handleTimerPresetChange(timerInput || DEFAULT_TIMER_SECONDS)}
                 className="w-20 h-8 px-2 text-xs font-mono-tabular bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
               />
               <span className="text-xs text-slate-500">{t.timerSecondsUnit}</span>
             </div>
           </div>
         </div>
+
+        <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={activeEvent.bigTimer === true}
+            onChange={(e) => void updateBigTimer(activeEvent.code, e.target.checked)}
+            className="w-4 h-4 accent-indigo-700"
+          />
+          <span>{t.bigTimerLabel}</span>
+        </label>
       </section>
+
+      {!isOwner && (
+        <button
+          type="button"
+          disabled={resetting || votes.length === 0}
+          onClick={() => void handleResetVotes()}
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-lg cursor-pointer disabled:opacity-50"
+        >
+          <Trash2 className="w-4 h-4" />
+          <span>{t.cohostResetBtn}</span>
+        </button>
+      )}
 
       {/* 3. إدارة التصويت (Questions Management) */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-base font-semibold text-slate-900">{t.sectionQuestions}</h2>
-          <button
+          {isOwner && <button
             type="button"
             onClick={() => {
               setEditingQuestion(null);
@@ -473,7 +518,7 @@ export function Dashboard({
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span>{t.createQuestionBtn}</span>
-          </button>
+          </button>}
         </div>
 
         {questions.length === 0 ? (
@@ -523,6 +568,7 @@ export function Dashboard({
                         </button>
                       )}
 
+                      {isOwner && (<>
                       <button
                         type="button"
                         onClick={() => {
@@ -562,6 +608,7 @@ export function Dashboard({
                           <Trash2 className="w-4 h-4" />
                         </button>
                       )}
+                      </>)}
                     </div>
                   </div>
 
@@ -668,7 +715,10 @@ export function Dashboard({
         </div>
       </section>
 
+      {isOwner && <CohostSection eventCode={activeEvent.code} ownerId={ownerId} t={t} />}
+
       {/* Modals */}
+      {isOwner && <>
       <QuestionModal
         isOpen={questionModalOpen}
         eventCode={activeEvent.code}
@@ -694,6 +744,7 @@ export function Dashboard({
           }
         }}
       />
+      </>}
     </main>
   );
 }

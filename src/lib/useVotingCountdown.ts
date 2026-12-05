@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isClockSynced, serverNow, syncServerClock } from './serverClock';
 import { EventDoc } from '../types/voting';
 
 export const DEFAULT_TIMER_SECONDS = 120;
@@ -19,34 +20,40 @@ export function useVotingCountdown(event: EventDoc | null): {
   const durationSeconds =
     typeof event?.timerSeconds === 'number' ? event.timerSeconds : DEFAULT_TIMER_SECONDS;
 
-  const computeRemaining = (): number | null => {
-    if (!event || event.status !== 'open' || durationSeconds <= 0) {
-      return null;
-    }
-    const openedMs = event.votingOpenedAt?.toMillis?.() ?? Date.now();
-    const endMs = openedMs + durationSeconds * 1000;
-    const diffSec = Math.ceil((endMs - Date.now()) / 1000);
-    return Math.max(0, diffSec);
-  };
+  const isOpen = Boolean(event && event.status === 'open' && durationSeconds > 0);
+  // null while the server has not yet confirmed the opening time
+  const openedMs = event?.votingOpenedAt?.toMillis?.() ?? null;
 
-  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(computeRemaining);
+  const [, setTick] = useState(0);
 
   useEffect(() => {
-    setRemainingSeconds(computeRemaining());
-
-    if (!event || event.status !== 'open' || durationSeconds <= 0) {
-      return;
-    }
-
+    if (!isOpen) return;
+    let active = true;
+    const rerender = () => active && setTick((n) => n + 1);
+    void syncServerClock().then(rerender);
     const timer = window.setInterval(() => {
-      setRemainingSeconds(computeRemaining());
-    }, 500);
+      if (!isClockSynced()) void syncServerClock();
+      rerender();
+    }, 250);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [isOpen, openedMs, event?.code]);
 
-    return () => window.clearInterval(timer);
-  }, [event?.code, event?.status, event?.timerSeconds, event?.votingOpenedAt?.toMillis?.()]);
+  // Computed on every render so a previous round's value can never leak into a new one.
+  let remainingSeconds: number | null = null;
+  if (isOpen) {
+    remainingSeconds =
+      openedMs === null
+        ? durationSeconds
+        : Math.min(
+            durationSeconds,
+            Math.max(0, Math.ceil((openedMs + durationSeconds * 1000 - serverNow()) / 1000))
+          );
+  }
 
-  const isExpired =
-    Boolean(event && event.status === 'open' && durationSeconds > 0 && remainingSeconds === 0);
+  const isExpired = isOpen && isClockSynced() && remainingSeconds === 0;
 
   return {
     remainingSeconds,

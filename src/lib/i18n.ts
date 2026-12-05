@@ -1,12 +1,16 @@
 import { Language } from '../types/voting';
 
-export const SPONSOR_FACEBOOK_URL = 'https://www.fb.me/holyspirit.eg';
-export const SPONSOR_FACEBOOK_DISPLAY = 'www.fb.me/holyspirit.eg';
 
 export interface Translations {
+  bigTimerLabel: string;
+  cohostResetBtn: string;
+  cohostResetConfirm: string;
+  cohostTitle: string;
+  cohostDesc: string;
+  cohostAdd: string;
+  cohostBadge: string;
+  cohostError: string;
   brandName: string;
-  sponsoredByLabel: string;
-  sponsorPageName: string;
   navHome: string;
   navDashboard: string;
   navJoin: string;
@@ -165,8 +169,14 @@ export interface Translations {
 export const translations: Record<Language, Translations> = {
   ar: {
     brandName: 'Linovote',
-    sponsoredByLabel: 'بناء ورعاية',
-    sponsorPageName: 'صفحة Holy Spirit على فيسبوك',
+    bigTimerLabel: 'عرض مؤقت كبير في شاشة النتائج',
+    cohostResetBtn: 'تصفير الأصوات',
+    cohostResetConfirm: 'هل تريد مسح كل أصوات هذه الفعالية نهائيًا؟',
+    cohostTitle: 'المديرين المشاركين (Co-hosts)',
+    cohostDesc: 'أضف إيميل جوجل للشخص. يقدر يتابع النتائج ويشغّل ويوقف التصويت ويغيّر السؤال النشط ويصفّر الأصوات.',
+    cohostAdd: 'إضافة',
+    cohostBadge: 'أنت مدير مشارك',
+    cohostError: 'تعذر تنفيذ العملية. تأكد من نشر قواعد Firestore الجديدة.',
     navHome: 'الرئيسية',
     navDashboard: 'لوحة التحكم',
     navJoin: 'دخول الجمهور',
@@ -326,8 +336,14 @@ export const translations: Record<Language, Translations> = {
   },
   en: {
     brandName: 'Linovote',
-    sponsoredByLabel: 'Built & sponsored by',
-    sponsorPageName: 'Holy Spirit Facebook Page',
+    bigTimerLabel: 'Large countdown on the results screen',
+    cohostResetBtn: 'Reset votes',
+    cohostResetConfirm: 'Permanently delete all votes for this event?',
+    cohostTitle: 'Co-hosts',
+    cohostDesc: 'Add a Google email. Co-hosts can only follow results, start/stop voting, switch the active question and reset votes.',
+    cohostAdd: 'Add',
+    cohostBadge: 'You are a co-host',
+    cohostError: 'Action failed. Make sure the new Firestore rules are published.',
     navHome: 'Home',
     navDashboard: 'Dashboard',
     navJoin: 'Join Vote',
